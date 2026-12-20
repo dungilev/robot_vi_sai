@@ -1,0 +1,17 @@
+# Reference materials (excluded)
+Tham khảo/
+
+# Office temporary lock files
+~$*.docx
+~$*.xlsx
+~$*.pptx
+
+# MATLAB temporary / autosave files
+*.asv
+*.m~
+slprj/
+
+# OS generated files
+Thumbs.db
+desktop.ini
+.DS_Store
