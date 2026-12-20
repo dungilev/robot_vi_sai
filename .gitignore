@@ -11,6 +11,14 @@ Tham khảo/
 *.m~
 slprj/
 
+# Python & ROS 2 build artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+build/
+install/
+log/
+
 # OS generated files
 Thumbs.db
 desktop.ini

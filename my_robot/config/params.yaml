@@ -1,0 +1,55 @@
+# ==============================================================================
+# PARAMS.YAML — Thong so Robot va Bo dieu khien (Dong bo 100% voi params.m)
+# ==============================================================================
+/**:
+  ros__parameters:
+    use_sim_time: true
+
+    # 1. Thong so hinh hoc & dong hoc vi sai
+    r: 0.10          # Ban kinh banh xe chu dong (m)
+    L: 0.50          # Khoang cach 2 banh xe (m)
+    v_max: 0.80      # Van toc dai toi da (m/s)
+    w_max: 3.00      # Van toc goc toi da (rad/s)
+    Ts: 0.033        # Chu ky trich mau (s) ~ 30 Hz
+
+    # 2. Lua chon bo dieu khien & quy dao mac dinh
+    controller: "linear"      # "linear" | "lyapunov" | "fuzzy"
+    trajectory: "circle"      # "circle" | "figure8"
+
+    # 3. Bo dieu khien Tuyen tinh (Linear Controller - Listing 3.8 sach Klančar)
+    use_constant_linear_gains: true
+    Kx_lin: 3.0
+    Kphi_lin: 3.0
+    Ky_lin: 15.0
+
+    # 4. Bo dieu khien Lyapunov & Gan diem cuc thich nghi (Eq. 3.42, 3.47)
+    zeta: 0.9
+    g: 85.0
+
+    # 5. Bo dieu khien Mo Takagi-Sugeno 9 luat (Fuzzy TS Controller)
+    Kx_fuzzy: 1.5
+    ey_max: 0.20     # Mien chuan hoa sai so ngang ey (m)
+    ep_max: 0.40     # Mien chuan hoa sai so goc ephi (rad)
+    # Bang 9 luat dw_rules (3x3):
+    # ephi:     N     Z     P
+    # ey = N: -2.5  -1.5  -0.2
+    # ey = Z: -1.2   0.0   1.2
+    # ey = P:  0.2   1.5   2.5
+    dw_rules: [-2.5, -1.5, -0.2, -1.2, 0.0, 1.2, 0.2, 1.5, 2.5]
+
+    # 6. Thong so Go-to-Goal (Dieu khien vi tri / goc do)
+    r_shift: 0.30          # Khoang cach mo vong cua huong trung gian (m)
+    goal_tol: 0.02         # Nguong sai so vi tri dung xe tai dich (m)
+    phi_tol: 0.05          # Nguong sai so goc cuoi khi mode = 'pose' (rad)
+    k_v_gtg: 0.8           # He so van toc dai Go-to-Goal
+    k_w_pos: 3.5           # He so van toc goc mode 'position'
+    k_w_pose: 4.0          # He so van toc goc mode 'pose'
+    k_phi_align: 2.5       # He so xoay can chinh goc cuoi tai dich (mode 'pose')
+
+    # 7. Cau hinh luu du lieu & quan sat ROS 2
+    enable_csv_log: true
+    output_dir: ""              # De trong -> mac dinh luu vao ./results (ngoai src/)
+    shutdown_on_finish: false   # Giu node song de RViz xem Path & nhan /goal_pose moi
+    enable_goal_pose_sub: true  # Nhan muc tieu moi tu /goal_pose (RViz 2D Goal Pose)
+    path_publish_dt: 0.10       # Chu ky cap nhat /actual_path (s)
+

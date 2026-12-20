@@ -1,6 +1,6 @@
 # Đồ án 3: Mô hình hóa & Điều khiển Robot Di động Vi sai (Differential Drive Mobile Robot)
 
-Dự án mô hình hóa động học, thiết kế và so sánh các bộ điều khiển bám quỹ đạo cho robot di động hai bánh vi sai trên **MATLAB** và kiểm chứng 3D trên **ROS 2 & Gazebo**.
+Dự án mô hình hóa động học, thiết kế và so sánh các bộ điều khiển cho robot di động hai bánh vi sai trên **MATLAB** và kiểm chứng động lực học 3D trên **ROS 2 Humble & Gazebo Classic**.
 
 Cơ sở lý thuyết tham khảo theo giáo trình *Wheeled Mobile Robotics: From Fundamentals Towards Autonomous Systems* (Klančar et al., Elsevier, 2017 — Chương 2 & 3).
 
@@ -9,65 +9,99 @@ Cơ sở lý thuyết tham khảo theo giáo trình *Wheeled Mobile Robotics: Fr
 ## 1. Cấu trúc thư mục
 
 ```text
+├── LE_TIEN_DUNG_20250814E.docx     # Báo cáo chính (đã bổ sung Mục VI: thông số ROS 2, kết quả 30 Hz & so sánh MATLAB)
 ├── Matlab/
 │   ├── startup.m                   # Khởi tạo đường dẫn thư mục dự án
 │   ├── results.m                   # Chạy toàn bộ kịch bản & xuất ảnh báo cáo
-│   ├── parameters/params.m         # Thông số vật lý (r, L, v_max, w_max, Ts) & tham số điều khiển
+│   ├── parameters/params.m         # Thông số robot & bộ điều khiển (đồng bộ 1-1 với my_robot/config/params.yaml)
 │   ├── kinematics/                 # Động học thuận, nghịch & phép biến đổi sai số Kanayama
-│   ├── trajectories/               # Quỹ đạo chuẩn (Hình tròn & Hình số 8)
-│   ├── controllers/                # Linear (Pole Placement), Lyapunov, Fuzzy Takagi-Sugeno, PID
-│   ├── scripts/                    # Kiểm chứng động học, Go-to-Goal, so sánh 3 bộ điều khiển
+│   ├── trajectories/               # Quỹ đạo chuẩn (Hình tròn 25 s & Hình số 8 30 s)
+│   ├── controllers/                # Linear (Pole Placement), Lyapunov, Fuzzy Takagi-Sugeno, PID (tham khảo cũ)
+│   ├── scripts/                    # Kiểm chứng động học, Go-to-Goal, so sánh 3 bộ điều khiển (xuất CSV đồng bộ ROS 2)
 │   └── results/                    # Đồ thị kết quả mô phỏng MATLAB (600 DPI)
+├── my_robot/                       # Package ROS 2 Humble (ament_cmake_python)
+│   ├── config/                     # params.yaml, gazebo_params.yaml (/clock 300 Hz)
+│   ├── urdf/robot.urdf.xacro       # Mô hình vật lý & plugin diff_drive / joint_state_publisher
+│   ├── worlds/empty_robot.world    # Thế giới Gazebo ODE 1000 Hz
+│   ├── launch/                     # display, sim, teleop, go_to_goal, tracking launch files
+│   ├── rviz/                       # urdf.rviz, nav.rviz
+│   ├── my_robot/                   # Thư viện Python (kinematics, trajectories, controllers, metrics, ros_utils, logging_utils)
+│   ├── scripts/                    # go_to_goal_node.py, tracking_node.py, plot_results.py, bag_to_csv.py, compare_matlab_ros.py
+│   └── tests/test_vs_matlab.py     # Unit test (18/18 passed, gồm kiểm tra đồng bộ params.m <-> params.yaml)
+├── ros2_results/                   # Dữ liệu thực nghiệm Gazebo 30 Hz (8 CSV kèm v_act/w_act, Hinh_4_1..4_5 & comparison/)
 ├── Robotvisai/                     # Ảnh & video demo mô phỏng 3D trên ROS 2 & Gazebo
-├── Word/                           # Các tài liệu phân tích lý thuyết & báo cáo thành phần
-└── LE_TIEN_DUNG_20250814E.docx     # Báo cáo tổng hợp đồ án
+└── Word/                           # Các báo cáo thành phần (đã thống nhất Bao_Cao_Thiet_Ke_URDF_Robot_Vi_Sai.docx)
 ```
 
 ---
 
-## 2. Thông số vật lý robot vi sai
+## 2. Thông số đồng bộ giữa MATLAB & ROS 2 / Gazebo
 
+### Thông số động học & điều khiển chung (`params.m` ↔ `params.yaml`)
 | Thông số | Ký hiệu | Giá trị |
 |---|:---:|:---:|
 | Bán kính bánh xe chủ động | `r` | `0.10 m` |
 | Khoảng cách giữa hai bánh xe | `L` | `0.50 m` |
-| Vận tốc dài tối đa | `v_max` | `0.80 m/s` |
-| Vận tốc góc tối đa | `w_max` | `3.00 rad/s` |
+| Vận tốc dài / góc tối đa | `v_max` / `w_max` | `0.80 m/s` / `3.00 rad/s` |
 | Chu kỳ trích mẫu | `Ts` | `0.033 s (~30 Hz)` |
+| Linear (hệ số cố định) | `Kx_lin`, `Kphi_lin`, `Ky_lin` | `3.0`, `3.0`, `15.0` |
+| Lyapunov (thích nghi) | `zeta`, `g` | `0.9`, `85` |
+| Fuzzy TS 9 luật | `Kx_fuzzy`, `ey_max`, `ep_max` | `1.5`, `0.20 m`, `0.40 rad` |
+| Go-to-Goal | `r_shift`, `goal_tol`, `phi_tol` | `0.30 m`, `0.02 m`, `0.05 rad` |
+
+### Thông số vật lý bổ sung riêng trên Gazebo (thống nhất theo `my_robot/urdf/robot.urdf.xacro`)
+- Kích thước thân xe: `0.50 × 0.40 × 0.20 m`; độ dày bánh: `0.05 m`; bán kính caster: `0.10 m`.
+- Khối lượng (giả định robot AGV ~7 kg): thân `5.0 kg`, mỗi bánh `0.8 kg`, caster `0.5 kg` (tổng `7.1 kg`).
+- Vị trí caster: `x = 0.35 m` (từ gốc chassis); trọng tâm thân hạ thấp `z = 0.03 m`.
+- Ma sát sàn: bánh chủ động `mu1 = mu2 = 1.0`; caster cố định `mu1 = mu2 = 0.001`.
+- Giới hạn chấp hành: `max_wheel_torque = 20 N·m`, `max_wheel_acceleration = 10.0 rad/s²`.
+- Định thời: ODE `1000 Hz` (`0.001 s`), `/odom` & `/joint_states` `50 Hz`, `/clock` `300 Hz` (truyền chuẩn qua `params_file`, thực đo `~250 Hz`, chu kỳ điều khiển `dt = 33.0 ± 1.7–2.0 ms`).
 
 ---
 
-## 3. Các bài toán & Thuật toán đã triển khai
+## 3. Kết quả so sánh MATLAB (`ideal_sim`) vs ROS 2 / Gazebo (30 Hz)
 
-1. **Kiểm chứng Động học Thuận & Nghịch (FK/IK):** 4 kịch bản chuyển động cơ bản (chạy thẳng, rẽ phải, rẽ trái, xoay tại chỗ) và kiểm chứng nghịch đảo vận tốc 2 bánh xe.
-2. **Điều khiển tới tư thế tham chiếu (Go-to-Goal):**
-   - *Go-to-Position* (đến đúng tọa độ đích, có khâu đảo dấu chống vượt lố).
-   - *Go-to-Pose* (sử dụng hướng trung gian để đỗ đúng cả vị trí lẫn góc hướng đích).
-3. **Điều khiển bám quỹ đạo (Trajectory Tracking)** dựa trên **Mô hình sai số Kanayama** trong hệ tọa độ thân xe $(e_x, e_y, e_\varphi)$:
-   - **Bộ điều khiển Tuyến tính (Linear State Feedback – Gán điểm cực)**
-   - **Bộ điều khiển Phi tuyến Lyapunov** *(đảm bảo ổn định tiệm cận toàn cục, hệ số thích nghi theo vận tốc quỹ đạo)*
-   - **Bộ điều khiển Mờ Takagi–Sugeno (9 luật)** *(không cần Fuzzy Logic Toolbox)*
+| Kịch bản | `RMSE_all` (m)<br>MATLAB → ROS | `MAE_ss` (m)<br>MATLAB → ROS | `IAE` (m·s)<br>MATLAB → ROS | `v_lag` / `w_lag` | `TV_w` (rad/s)<br>MATLAB → ROS |
+|---|:---:|:---:|:---:|:---:|:---:|
+| **Circle - Linear** | `0.0627 → 0.0731` (+16.5%) | `0.00005 → 0.00264` | `0.3235 → 0.4473` (+38.3%) | `0.0352 / 0.2014` | `0.15 → 0.45` |
+| **Circle - Lyapunov** | `0.0623 → 0.0749` (+20.2%) | `0.00000 → 0.00219` | `0.3028 → 0.4406` (+45.5%) | `0.0503 / 0.2677` | `0.15 → 0.98` |
+| **Circle - Fuzzy TS** | `0.0697 → 0.0787` (+12.9%) | `0.00032 → 0.00319` | `0.4328 → 0.5514` (+27.4%) | `0.0284 / 0.1820` | `0.12 → 0.42` |
+| **Figure8 - Linear** | `0.0389 → 0.0438` (+12.5%) | `0.00052 → 0.00258` | `0.2351 → 0.3183` (+35.4%) | `0.0220 / 0.1683` | `0.42 → 0.51` |
+| **Figure8 - Lyapunov** | `0.0381 → 0.0431` (+13.3%) | `0.00042 → 0.00241` | `0.2252 → 0.3021` (+34.1%) | `0.0246 / 0.1876` | `0.43 → 0.54` |
+| **Figure8 - Fuzzy TS** | `0.0510 → 0.0551` (+8.1%) | `0.00207 → 0.00408` | `0.4491 → 0.5249` (+16.9%) | `0.0171 / 0.1463` | `0.40 → 0.48` |
 
----
+- **Go-to-Position**: `t_end` `8.18 → 8.13 s` (-0.6%), `dist_end = 0.0198 m`, `|ephi_end| = 0.5372 rad`.
+- **Go-to-Pose**: `t_end` `8.25 → 8.28 s` (+0.4%), `dist_end = 0.0196 m`, `|ephi_end| = 0.0007 rad`.
 
-## 4. Kết quả mô phỏng nổi bật (MATLAB)
+![So sánh Circle - Lyapunov](ros2_results/comparison/Compare_circle_lyapunov.png)
+![So sánh Figure8 - Fuzzy TS](ros2_results/comparison/Compare_figure8_fuzzy.png)
 
-### Quỹ đạo hình tròn vs. Quỹ đạo hình số 8
-| Quỹ đạo | Bộ điều khiển | MAE xác lập (m) | RMSE toàn cục (m) | Max Error xác lập (m) | IAE (m·s) |
-|---|---|:---:|:---:|:---:|:---:|
-| **Hình tròn** | Linear | `0.00012` | `0.08757` | `0.00440` | `0.55770` |
-| **Hình tròn** | **Lyapunov** | **`0.00000`** | `0.08853` | **`0.00019`** | **`0.55703`** |
-| **Hình tròn** | Fuzzy TS | `0.00124` | `0.11361` | `0.04377` | `0.88466` |
-| **Hình số 8** | **Linear** | **`0.00061`** | **`0.16562`** | **`0.01083`** | **`1.13788`** |
-| **Hình số 8** | Lyapunov | `0.00064` | `0.16583` | `0.01394` | `1.14450` |
-| **Hình số 8** | Fuzzy TS | `0.00291` | `0.18378` | `0.06807` | `1.50434` |
-
-![So sánh bám quỹ đạo hình tròn](Matlab/results/Hinh_3_3_QuyDaoTron_BamQuyDao.png)
-![So sánh bám quỹ đạo hình số 8](Matlab/results/Hinh_3_5_QuyDaoSo8_BamQuyDao.png)
+*(Chi tiết phân tích nguyên nhân sai lệch và đầy đủ 11 đồ thị nằm trong `LE_TIEN_DUNG_20250814E.docx` và `ros2_results/comparison/comparison_report.md`.)*
 
 ---
 
-## 5. Hướng dẫn chạy nhanh trên MATLAB
+## 4. Hướng dẫn chạy nhanh
 
-1. Mở MATLAB và trỏ Current Folder về thư mục `Matlab/`.
-2. Chạy lệnh `results` trong Command Window để chạy tự động toàn bộ bài kiểm chứng động học, Go-to-Goal và so sánh 3 bộ điều khiển (ảnh xuất vào `Matlab/results/`).
+### Trên MATLAB
+Mở thư mục `Matlab/` và chạy lệnh `results` trong Command Window để xuất ảnh 600 DPI và CSV đồng bộ vào `Matlab/results/`.
+
+### Trên Ubuntu (ROS 2 Humble)
+```bash
+source /opt/ros/humble/setup.bash
+mkdir -p ~/ros2_ws/src
+ln -sfn "$(pwd)/my_robot" ~/ros2_ws/src/my_robot
+cd ~/ros2_ws
+colcon build --symlink-install --packages-select my_robot
+source install/setup.bash
+
+# Unit test
+colcon test --packages-select my_robot && colcon test-result --verbose
+
+# Mô phỏng Gazebo + RViz2
+ros2 launch my_robot go_to_goal.launch.py mode:=pose
+ros2 launch my_robot tracking.launch.py trajectory:=circle controller:=linear
+
+# Xuất đồ thị và báo cáo so sánh MATLAB vs ROS 2
+python3 src/my_robot/scripts/plot_results.py
+python3 src/my_robot/scripts/compare_matlab_ros.py --ros-dir ~/ros2_ws/results
+```

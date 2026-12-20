@@ -11,8 +11,7 @@ function [xr, yr, phir, vr, wr, t, N, q0] = get_trajectory(traj_type, Ts)
         phir = atan2(dyr, dxr);
         vr   = R * wc * ones(1, N);
         wr   = wc * ones(1, N);
-        %q0   = [xr(1) + 0.25; yr(1) - 0.30; pi/4];
-        q0 = [xr(1)+0.25; yr(1)-0.30; -pi/2]; 
+        q0   = [xr(1) + 0.25; yr(1) - 0.30; pi/4];
     else
         % Quy dao 2: Hinh so 8 chuan theo Sach (Example 3.9 & 3.10, trang 105)
         T = 30; t = 0:Ts:T; N = length(t);
@@ -26,7 +25,6 @@ function [xr, yr, phir, vr, wr, t, N, q0] = get_trajectory(traj_type, Ts)
         phir = atan2(dyr, dxr);
         vr   = hypot(dxr, dyr);
         wr   = (dxr .* ddyr - dyr .* ddxr) ./ (dxr.^2 + dyr.^2);
-        %q0   = [1.1; 0.65; 0];
-        q0 = [1.80; 0.0; pi/2]; 
+        q0   = [1.1; 0.65; 0];
     end
 end
